@@ -89,14 +89,14 @@ body.hidepreview #topDock #cameraPanel .camera-tools{display:none}
 #topDock #pauseStatus,#topDock #recording{position:static;transform:none;align-self:flex-start;max-width:100%;white-space:normal;padding:4px 8px;font-size:13px;box-shadow:none}
 #topDock #quickStop{position:static;z-index:auto;font-size:12px;padding:4px 8px}
 #handControl{width:auto}
-#handStatus{color:#cbd5e1;font-size:12px;line-height:1.3;overflow-wrap:anywhere}
+#handStatus{color:#cbd5e1;font-size:48px;font-weight:700;line-height:1.15;overflow-wrap:anywhere;max-width:100%;min-width:0;font-variant-numeric:tabular-nums}
 #handStatus[data-state="armed"]{color:#86efac}
 #handStatus[data-state="holding"]{color:#fdba74}
 #handStatus[data-state="error"]{color:#fca5a5}
 #handStatus[hidden]{display:none}
 body.mirror #topDock #liveCoach,body.mirror #topDock #pauseStatus{transform:scaleX(-1)}
 body.nocues #topDock #liveCoach{display:none}
-@media(max-width:600px){#topDock{padding:4px 6px;gap:5px}#topDock #liveCoach{font-size:11px}#handStatus{font-size:10px}}
+@media(max-width:600px){#topDock{padding:4px 6px;gap:5px}#topDock #liveCoach{font-size:11px}#handStatus{font-size:40px}}
 
 /* Always visible recording state and elapsed wall-clock recording time. */
 #topDock #recording{display:inline-flex;align-items:center;gap:7px;line-height:1.15;background:#192331;border:1px solid #536478;color:#dbeafe;white-space:nowrap;border-radius:8px;font-size:clamp(11px,1.3vw,16px);font-variant-numeric:tabular-nums;padding:6px 9px}
