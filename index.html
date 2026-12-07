@@ -246,7 +246,12 @@ body.full-prompter #coachRail{padding-bottom:72px}
 <label>Color de acento<input type="color" id="graphicsAccent" value="#60a5fa"></label>
 <label>Fondo<input type="color" id="graphicsBackground" value="#101720"></label>
 <label>Texto<input type="color" id="graphicsColor" value="#ffffff"></label>
-<label>Opacidad del fondo<input id="graphicsOpacity" type="range" min="0" max="100" value="82"></label>
+<label>Opacidad global <output id="graphicsMasterValue">100 %</output><input id="graphicsMasterOpacity" type="range" min="0" max="100" value="100"></label>
+<label>Opacidad del fondo <output id="graphicsOpacityValue">82 %</output><input id="graphicsOpacity" type="range" min="0" max="100" value="82"></label>
+<label>Opacidad del texto <output id="graphicsTextValue">100 %</output><input id="graphicsTextOpacity" type="range" min="0" max="100" value="100"></label>
+<label>Opacidad de adornos y bordes <output id="graphicsAccentValue">100 %</output><input id="graphicsAccentOpacity" type="range" min="0" max="100" value="100"></label>
+<label>Intensidad del glow <output id="graphicsGlowValue">100 %</output><input id="graphicsGlowOpacity" type="range" min="0" max="100" value="100"></label>
+<div class="project-actions"><button type="button" id="graphicsSoft">Suave</button><button type="button" id="graphicsAir">Muy transparente</button><button type="button" id="graphicsSolid">Restaurar opacidad</button></div><p class="mic-help">0 % = invisible; 100 % = opaco. La intensidad del glow se aplica a los subtítulos. La opacidad global afecta a toda la capa.</p>
 <label>Tamaño<input id="graphicsScale" type="range" min="65" max="145" value="100"></label>
 <label>Posición<select id="graphicsPosition"></select></label>
 <label>Tipografía<select id="graphicsFont"><option value="system-ui, sans-serif">Sistema</option><option value="Georgia, serif">Editorial</option><option value="Arial, sans-serif">Arial</option><option value="monospace">Monoespaciada</option><option value="Verdana, sans-serif">Verdana</option></select></label>
@@ -894,14 +899,14 @@ const graphicsPalettes=graphicsDefinitions.flatMap(([id,label,family,bg,accent,s
 ]);
 const graphicPreset=id=>graphicsPalettes.find(p=>p.id===id)||graphicsPalettes[0];
 const graphicsLayers=['subtitle','title','bug'];
-function defaultGraphic(layer){const preset=graphicPreset(layer==='subtitle'?'classic':layer==='title'?'glass':'badge');return{preset:preset.id,enabled:layer==='subtitle',accent:preset.accent,background:preset.bg,color:preset.color,opacity:82,scale:100,position:'auto',font:'system-ui, sans-serif',keepColors:true}}
+function defaultGraphic(layer){const preset=graphicPreset(layer==='subtitle'?'classic':layer==='title'?'glass':'badge');return{preset:preset.id,enabled:layer==='subtitle',accent:preset.accent,background:preset.bg,color:preset.color,opacity:82,masterOpacity:100,textOpacity:100,accentOpacity:100,glowOpacity:100,scale:100,position:'auto',font:'system-ui, sans-serif',keepColors:true}}
 function defaultsGraphics(){return{version:1,subtitle:defaultGraphic('subtitle'),title:defaultGraphic('title'),bug:defaultGraphic('bug'),bugText:'VIDEORESEÑA',duration:0,animation:'fade'}}
 const validHex=(x,fallback)=>typeof x==='string'&&/^#[a-f0-9]{6}$/i.test(x)?x:fallback;
 const bounded=(x,min,max,fallback)=>Number.isFinite(Number(x))?Math.max(min,Math.min(max,Number(x))):fallback;
 const layerPositions={subtitle:['auto','left','right','bottom'],title:['auto','bottom-left','bottom-right','top-left'],bug:['auto','top-right','top-left','bottom-right']};
 function sanitizeGraphics(input){
  const d=defaultsGraphics();if(!input||typeof input!=='object')return d;
- for(const layer of graphicsLayers){const source=input[layer]||{},target=d[layer];const p=graphicPreset(source.preset||target.preset);Object.assign(target,{preset:p.id,enabled:typeof source.enabled==='boolean'?source.enabled:target.enabled,accent:validHex(source.accent,p.accent),background:validHex(source.background,p.bg),color:validHex(source.color,p.color),opacity:bounded(source.opacity,0,100,target.opacity),scale:bounded(source.scale,65,145,100),position:layerPositions[layer].includes(source.position)?source.position:'auto',font:['system-ui, sans-serif','Georgia, serif','Arial, sans-serif','monospace','Verdana, sans-serif'].includes(source.font)?source.font:target.font,keepColors:source.keepColors!==false})}
+ for(const layer of graphicsLayers){const source=input[layer]||{},target=d[layer];const p=graphicPreset(source.preset||target.preset);Object.assign(target,{preset:p.id,enabled:typeof source.enabled==='boolean'?source.enabled:target.enabled,accent:validHex(source.accent,p.accent),background:validHex(source.background,p.bg),color:validHex(source.color,p.color),opacity:bounded(source.opacity,0,100,target.opacity),masterOpacity:bounded(source.masterOpacity,0,100,100),textOpacity:bounded(source.textOpacity,0,100,100),accentOpacity:bounded(source.accentOpacity,0,100,100),glowOpacity:bounded(source.glowOpacity,0,100,100),scale:bounded(source.scale,65,145,100),position:layerPositions[layer].includes(source.position)?source.position:'auto',font:['system-ui, sans-serif','Georgia, serif','Arial, sans-serif','monospace','Verdana, sans-serif'].includes(source.font)?source.font:target.font,keepColors:source.keepColors!==false})}
  d.bugText=typeof input.bugText==='string'?input.bugText.slice(0,40):d.bugText;d.duration=[0,3,5,8].includes(+input.duration)?+input.duration:0;d.animation=['none','fade','slide','scale'].includes(input.animation)?input.animation:'fade';return d;
 }
 let graphicsConfig=defaultsGraphics(),graphicsSection='',graphicsSectionAt=0,graphicsLastElapsed=0;
@@ -913,17 +918,18 @@ function rgbaHex(hex,a){const v=parseInt(hex.slice(1),16);return 'rgba('+(v>>16)
 function shapeBox(ctx,x,y,w,h,r=10){ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,Math.min(r,h/2,w/2));else ctx.rect(x,y,w,h)}
 function rectFill(ctx,x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
 function drawGraphicFrame(ctx,x,y,w,h,cfg){
- const p=graphicPreset(cfg.preset),a=cfg.accent,bg=rgbaHex(cfg.background,cfg.opacity/100),shape=p.shape,unit=Math.max(2,Math.min(9,h*.07));
+ const p=graphicPreset(cfg.preset),a=rgbaHex(cfg.accent,cfg.accentOpacity/100),bg=rgbaHex(cfg.background,cfg.opacity/100),shape=p.shape,unit=Math.max(2,Math.min(9,h*.07));
+ const accentAlpha=cfg.accentOpacity/100,decor=(color,alpha=1)=>rgbaHex(color,alpha*accentAlpha);
  ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
  const rounded=(rad=10)=>{ctx.fillStyle=bg;shapeBox(ctx,x,y,w,h,rad);ctx.fill()};
  const stroke=(color=a,rad=8,width=2)=>{ctx.strokeStyle=color;ctx.lineWidth=width;shapeBox(ctx,x,y,w,h,rad);ctx.stroke()};
  const corner=()=>{ctx.strokeStyle=a;ctx.lineWidth=unit*.7;const k=Math.min(24,h*.32);for(const [cx,cy,sx,sy] of [[x,y,1,1],[x+w,y,-1,1],[x,y+h,1,-1],[x+w,y+h,-1,-1]]){ctx.beginPath();ctx.moveTo(cx+sx*k,cy);ctx.lineTo(cx,cy);ctx.lineTo(cx,cy+sy*k);ctx.stroke()}};
  switch(shape){
  case 'round':rounded(14);break;
- case 'glass':rounded(16);stroke(rgbaHex(a,.65),16,2);rectFill(ctx,x+14,y+3,w-28,2,rgbaHex('#ffffff',.28));break;
+ case 'glass':rounded(16);stroke(decor(cfg.accent,.65),16,2);rectFill(ctx,x+14,y+3,w-28,2,decor('#ffffff',.28));break;
  case 'news':rectFill(ctx,x,y,w,h,bg);rectFill(ctx,x,y,unit*2,h,a);rectFill(ctx,x,y+h-unit,w,unit,a);break;
  case 'ticker':rectFill(ctx,x,y,w,h,bg);rectFill(ctx,x,y,w,unit,a);rectFill(ctx,x+unit,y+h-unit,w-unit*2,unit*.4,a);break;
- case 'split':rectFill(ctx,x,y,w,h,bg);rectFill(ctx,x,y,unit*3,h,a);rectFill(ctx,x+w-unit*2,y,unit*2,h,rgbaHex(a,.55));break;
+ case 'split':rectFill(ctx,x,y,w,h,bg);rectFill(ctx,x,y,unit*3,h,a);rectFill(ctx,x+w-unit*2,y,unit*2,h,decor(cfg.accent,.55));break;
  case 'slant':ctx.fillStyle=bg;ctx.beginPath();ctx.moveTo(x+12,y);ctx.lineTo(x+w,y);ctx.lineTo(x+w-12,y+h);ctx.lineTo(x,y+h);ctx.closePath();ctx.fill();ctx.fillStyle=a;ctx.beginPath();ctx.moveTo(x+12,y);ctx.lineTo(x+22,y);ctx.lineTo(x+10,y+h);ctx.lineTo(x,y+h);ctx.closePath();ctx.fill();break;
  case 'sport':rounded(5);stroke(a,5,2);rectFill(ctx,x,y,unit*2,h,a);rectFill(ctx,x+w-20,y+h-10,20,10,a);break;
  case 'ribbon':rectFill(ctx,x,y,w,h,bg);ctx.fillStyle=a;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+unit*2,y);ctx.lineTo(x+unit*2,y+unit*4);ctx.lineTo(x+unit,y+unit*3);ctx.lineTo(x,y+unit*4);ctx.closePath();ctx.fill();break;
@@ -932,14 +938,14 @@ function drawGraphicFrame(ctx,x,y,w,h,cfg){
  case 'minimal':rounded(4);rectFill(ctx,x,y+h-2,w,2,a);break;
  case 'magazine':rectFill(ctx,x,y,w,h,bg);rectFill(ctx,x,y,unit,h,a);rectFill(ctx,x+w-unit*4,y,unit*4,unit,a);break;
  case 'paper':rounded(2);stroke(a,2,1.5);rectFill(ctx,x+8,y+h-7,w-16,1.5,a);break;
- case 'comic':ctx.fillStyle='#111111';shapeBox(ctx,x+4,y+4,w,h,3);ctx.fill();rounded(3);stroke('#111111',3,4);rectFill(ctx,x+5,y+5,unit*2,unit,a);break;
+ case 'comic':ctx.fillStyle=decor('#111111');shapeBox(ctx,x+4,y+4,w,h,3);ctx.fill();rounded(3);stroke(decor('#111111'),3,4);rectFill(ctx,x+5,y+5,unit*2,unit,a);break;
  case 'bubble':rounded(22);stroke(a,22,2);ctx.fillStyle=bg;ctx.beginPath();ctx.moveTo(x+24,y+h-1);ctx.lineTo(x+16,y+h+11);ctx.lineTo(x+44,y+h-1);ctx.closePath();ctx.fill();break;
  case 'pixel':rectFill(ctx,x,y,w,h,bg);rectFill(ctx,x+4,y-4,w-8,4,a);rectFill(ctx,x+4,y+h,w-8,4,a);rectFill(ctx,x-4,y+4,4,h-8,a);rectFill(ctx,x+w,y+4,4,h-8,a);break;
- case 'retro':rounded(5);stroke(a,5,3);rectFill(ctx,x+7,y+6,w-14,2,'#22d3ee');rectFill(ctx,x+7,y+h-7,w-14,2,'#f472b6');break;
+ case 'retro':rounded(5);stroke(a,5,3);rectFill(ctx,x+7,y+6,w-14,2,decor('#22d3ee'));rectFill(ctx,x+7,y+h-7,w-14,2,decor('#f472b6'));break;
  case 'terminal':rectFill(ctx,x,y,w,h,bg);stroke(a,2,1.5);rectFill(ctx,x+5,y+5,unit,unit,a);break;
  case 'hud':rounded(1);corner();break;
  case 'neon':rounded(12);ctx.shadowColor=a;ctx.shadowBlur=12;stroke(a,12,2);ctx.shadowBlur=0;break;
- case 'gradient':{const g=ctx.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,bg);g.addColorStop(1,rgbaHex(a,cfg.opacity/100));ctx.fillStyle=g;shapeBox(ctx,x,y,w,h,12);ctx.fill();break}
+ case 'gradient':{const g=ctx.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,bg);g.addColorStop(1,rgbaHex(cfg.accent,cfg.opacity/100*accentAlpha));ctx.fillStyle=g;shapeBox(ctx,x,y,w,h,12);ctx.fill();break}
  case 'pill':rounded(h/2);break;
  case 'badge':rounded(8);stroke(a,8,2);rectFill(ctx,x+7,y+7,unit,unit,a);break;
  case 'outline':rounded(5);stroke(a,5,2);break;
@@ -947,11 +953,11 @@ function drawGraphicFrame(ctx,x,y,w,h,cfg){
  }ctx.restore()
 }
 function drawGraphicText(ctx,text,x,y,maxW,size,cfg,weight=650){
- ctx.save();ctx.font=weight+' '+size+'px '+cfg.font;ctx.fillStyle=cfg.color;ctx.textBaseline='middle';ctx.textAlign='left';let line=String(text);while(line.length>1&&ctx.measureText(line).width>maxW){line=line.slice(0,-1);if(ctx.measureText(line+'…').width<=maxW){line+='…';break}}ctx.fillText(line,x,y,maxW);ctx.restore()
+ ctx.save();ctx.globalAlpha*=cfg.textOpacity/100;ctx.font=weight+' '+size+'px '+cfg.font;ctx.fillStyle=cfg.color;ctx.textBaseline='middle';ctx.textAlign='left';let line=String(text);while(line.length>1&&ctx.measureText(line).width>maxW){line=line.slice(0,-1);if(ctx.measureText(line+'…').width<=maxW){line+='…';break}}ctx.fillText(line,x,y,maxW);ctx.restore()
 }
 function drawTitleOrBug(ctx,layer,text,cfg,w,h,alpha=1,slide=0,scaleAnim=1){
  if(!cfg.enabled||!text)return;const s=cfg.scale/100, isBug=layer==='bug',height=(isBug?43:68)*s, maxW=w*(isBug?.30:.44),size=(isBug?17:28)*s;
- ctx.save();ctx.globalAlpha*=alpha;ctx.font='650 '+size+'px '+cfg.font;const width=Math.min(maxW,Math.max(isBug?96:200,ctx.measureText(text).width+44*s));const margin=24;
+ ctx.save();ctx.globalAlpha*=alpha*cfg.masterOpacity/100;ctx.font='650 '+size+'px '+cfg.font;const width=Math.min(maxW,Math.max(isBug?96:200,ctx.measureText(text).width+44*s));const margin=24;
  let pos=cfg.position==='auto'?(isBug?'top-right':'bottom-left'):cfg.position;
  let x=pos.endsWith('right')?w-width-margin:margin,y=pos.startsWith('top')?margin:h-height-margin;
  x+=slide;ctx.translate(x+width/2,y+height/2);ctx.scale(scaleAnim,scaleAnim);ctx.translate(-width/2,-height/2);
@@ -969,14 +975,14 @@ function renderPublicGraphics(ctx,cue,w,h,preview=false){
  const maxLines=Math.max(1,Math.floor((maxH-2*padding)/lineH));
  if(lines.length>maxLines){const index=lines.findIndex(line=>line.some(word=>word.index===cue.current));const first=Math.max(0,Math.min(lines.length-maxLines,index<0?0:index-Math.floor(maxLines/2)));lines=lines.slice(first,first+maxLines)}
  const boxH=lines.length*lineH+2*padding,x=position==='bottom'?(w-boxW)/2:position==='left'?margin:w-boxW-margin,y=position==='bottom'?Math.max(105,h-boxH-110):Math.max(90,(h-boxH)/2);
- drawGraphicFrame(ctx,x,y,boxW,boxH,sc);
- ctx.textBaseline='top';ctx.textAlign='left';
+ ctx.save();ctx.globalAlpha*=sc.masterOpacity/100;drawGraphicFrame(ctx,x,y,boxW,boxH,sc);
+ ctx.globalAlpha*=sc.textOpacity/100;ctx.textBaseline='top';ctx.textAlign='left';
  for(let i=0;i<lines.length;i++){let wx=x+padding;const wy=y+padding+i*lineH;for(const token of lines[i]){
  ctx.font=canvasWordFont(token,font,sc.font);const active=glow&&token.index===cue.current,tone=sc.keepColors?cue.tone:sc.accent;
- if(active){ctx.save();ctx.globalAlpha=.22;ctx.fillStyle=tone;ctx.fillRect(wx-3,wy-2,token.width+6,font*1.15);ctx.restore()}
- ctx.save();ctx.fillStyle=token.emphasis?tone:sc.color;if(glow){ctx.shadowColor=tone;ctx.shadowBlur=active?font*.48:font*.12}ctx.fillText(token.text,wx,wy);ctx.restore();
+ if(active){ctx.save();ctx.globalAlpha*=.22*sc.glowOpacity/100;ctx.fillStyle=tone;ctx.fillRect(wx-3,wy-2,token.width+6,font*1.15);ctx.restore()}
+ ctx.save();ctx.fillStyle=token.emphasis?tone:sc.color;if(glow&&sc.glowOpacity>0){ctx.shadowColor=rgbaHex(tone,sc.glowOpacity/100);ctx.shadowBlur=(active?font*.48:font*.12)*sc.glowOpacity/100}ctx.fillText(token.text,wx,wy);ctx.restore();
  if(study&&token.marked)rectFill(ctx,wx,wy+font*1.12,token.width,Math.max(2,font*.065),'#facc15');wx+=token.width+token.space;
- }}
+ }}ctx.restore();
  }
  const section=graphicsTitle(cue);if(!preview&&(section!==graphicsSection||elapsed<graphicsLastElapsed)){graphicsSection=section;graphicsSectionAt=elapsed}if(!preview)graphicsLastElapsed=elapsed;
  const age=preview||!running?.6:Math.max(0,elapsed-graphicsSectionAt);
@@ -990,15 +996,23 @@ function graphicSample(){
 }
 function previewBackground(ctx,w,h){const g=ctx.createLinearGradient(0,0,w,h);g.addColorStop(0,'#1c344b');g.addColorStop(1,'#455564');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);ctx.fillStyle='#607386';ctx.beginPath();ctx.arc(w*.39,h*.33,h*.13,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(w*.39,h*.78,w*.20,h*.38,0,0,Math.PI*2);ctx.fill()}
 function updateGraphicsPreview(){const c=$('graphicsPreview'),ctx=c.getContext('2d');ctx.save();ctx.scale(c.width/1280,c.height/720);previewBackground(ctx,1280,720);renderPublicGraphics(ctx,graphicSample(),1280,720,true);ctx.restore()}
-function syncGraphicFields(){const layer=graphicLayer(),c=graphicsConfig[layer];for(const [id,k] of [['graphicsAccent','accent'],['graphicsBackground','background'],['graphicsColor','color'],['graphicsOpacity','opacity'],['graphicsScale','scale'],['graphicsFont','font']])$(id).value=c[k];$('graphicsPosition').replaceChildren();const names={auto:'Automática / TTML',left:'Izquierda',right:'Derecha',bottom:'Inferior centrada','top-left':'Superior izquierda','top-right':'Superior derecha','bottom-left':'Inferior izquierda','bottom-right':'Inferior derecha'};for(const p of layerPositions[layer])$('graphicsPosition').add(new Option(names[p],p));$('graphicsPosition').value=c.position;$('graphicsEnabled').checked=c.enabled;$('graphicsKeepColors').checked=c.keepColors;$('graphicsBugText').value=graphicsConfig.bugText;$('graphicsTitleDuration').value=graphicsConfig.duration;$('graphicsAnimation').value=graphicsConfig.animation;updateGraphicsPreview()}
+function syncGraphicFields(){const layer=graphicLayer(),c=graphicsConfig[layer];for(const [id,k] of [['graphicsAccent','accent'],['graphicsBackground','background'],['graphicsColor','color'],['graphicsOpacity','opacity'],['graphicsMasterOpacity','masterOpacity'],['graphicsTextOpacity','textOpacity'],['graphicsAccentOpacity','accentOpacity'],['graphicsGlowOpacity','glowOpacity'],['graphicsScale','scale'],['graphicsFont','font']])$(id).value=c[k];$('graphicsPosition').replaceChildren();const names={auto:'Automática / TTML',left:'Izquierda',right:'Derecha',bottom:'Inferior centrada','top-left':'Superior izquierda','top-right':'Superior derecha','bottom-left':'Inferior izquierda','bottom-right':'Inferior derecha'};for(const p of layerPositions[layer])$('graphicsPosition').add(new Option(names[p],p));$('graphicsPosition').value=c.position;$('graphicsEnabled').checked=c.enabled;$('graphicsKeepColors').checked=c.keepColors;$('graphicsBugText').value=graphicsConfig.bugText;$('graphicsTitleDuration').value=graphicsConfig.duration;$('graphicsAnimation').value=graphicsConfig.animation;updateOpacityLabels();updateGraphicsPreview()}
 function renderGraphicsCatalog(){const layer=graphicLayer(),q=$('graphicsSearch').value.toLocaleLowerCase('es'),family=$('graphicsFamily').value,container=$('graphicsCatalog');container.replaceChildren();for(const p of graphicsPalettes.filter(p=>(!family||p.family===family)&&(!q||(p.label+' '+p.family).toLocaleLowerCase('es').includes(q)))){const b=document.createElement('button');b.type='button';b.setAttribute('aria-pressed',String(graphicsConfig[layer].preset===p.id));const c=document.createElement('canvas');c.width=240;c.height=135;const ctx=c.getContext('2d');ctx.save();ctx.scale(.1875,.1875);previewBackground(ctx,1280,720);const sample={...defaultGraphic(layer),preset:p.id,background:p.bg,accent:p.accent,color:p.color,enabled:true};if(layer==='subtitle'){drawGraphicFrame(ctx,720,185,470,220,sample);drawGraphicText(ctx,'Una montaña',750,245,410,40,sample);drawGraphicText(ctx,'rusa de emociones',750,315,410,40,sample)}else drawTitleOrBug(ctx,layer,layer==='bug'?'VIDEORESEÑA':'Opinión personal',sample,1280,720);ctx.restore();b.append(c);addHtml(b,'span','',p.label+' · '+p.family);b.onclick=()=>{Object.assign(graphicsConfig[layer],{preset:p.id,background:p.bg,accent:p.accent,color:p.color,enabled:true});syncGraphicFields();renderGraphicsCatalog();saveGraphics()};container.append(b)}$('graphicsStatus').textContent=container.children.length+' plantillas visibles · '+graphicsPalettes.length+' por capa'}
 function openGraphics(){if(activeRec()||recordIntent||running||counting||opening||preparing||finishing)return;$('graphicsPanel').hidden=false;const s=$('graphicsSampleSection');s.replaceChildren();const sections=[...script.querySelectorAll('h2')].map(e=>e.textContent);for(const title of sections.length?sections:['Introducción','Resumen','Opinión personal','Valoración final'])s.add(new Option(title,title));syncGraphicFields();renderGraphicsCatalog()}
 function closeGraphics(){saveGraphics();$('graphicsPanel').hidden=true;layout()}
 for(const fam of [...new Set(graphicsPalettes.map(p=>p.family))])$('graphicsFamily').add(new Option(fam,fam));
 $('graphicsBtn').onclick=openGraphics;$('studioGraphics').onclick=openGraphics;$('graphicsClose').onclick=closeGraphics;$('graphicsApply').onclick=closeGraphics;
 $('graphicsLayer').onchange=()=>{syncGraphicFields();renderGraphicsCatalog()};$('graphicsSearch').oninput=renderGraphicsCatalog;$('graphicsFamily').onchange=renderGraphicsCatalog;$('graphicsSampleSection').onchange=updateGraphicsPreview;
-function graphicsFieldsChanged(){const c=graphicsConfig[graphicLayer()];for(const [id,k] of [['graphicsAccent','accent'],['graphicsBackground','background'],['graphicsColor','color'],['graphicsOpacity','opacity'],['graphicsScale','scale'],['graphicsPosition','position'],['graphicsFont','font']])c[k]=$(id).value;c.enabled=$('graphicsEnabled').checked;c.keepColors=$('graphicsKeepColors').checked;graphicsConfig.bugText=$('graphicsBugText').value;graphicsConfig.duration=+$('graphicsTitleDuration').value;graphicsConfig.animation=$('graphicsAnimation').value;graphicsConfig=sanitizeGraphics(graphicsConfig);updateGraphicsPreview();saveGraphics()}
-for(const id of ['graphicsAccent','graphicsBackground','graphicsColor','graphicsOpacity','graphicsScale','graphicsPosition','graphicsFont','graphicsEnabled','graphicsKeepColors','graphicsBugText','graphicsTitleDuration','graphicsAnimation'])$(id).addEventListener('change',graphicsFieldsChanged);
+function graphicsFieldsChanged(){const c=graphicsConfig[graphicLayer()];for(const [id,k] of [['graphicsAccent','accent'],['graphicsBackground','background'],['graphicsColor','color'],['graphicsOpacity','opacity'],['graphicsMasterOpacity','masterOpacity'],['graphicsTextOpacity','textOpacity'],['graphicsAccentOpacity','accentOpacity'],['graphicsGlowOpacity','glowOpacity'],['graphicsScale','scale'],['graphicsPosition','position'],['graphicsFont','font']])c[k]=$(id).value;c.enabled=$('graphicsEnabled').checked;c.keepColors=$('graphicsKeepColors').checked;graphicsConfig.bugText=$('graphicsBugText').value;graphicsConfig.duration=+$('graphicsTitleDuration').value;graphicsConfig.animation=$('graphicsAnimation').value;graphicsConfig=sanitizeGraphics(graphicsConfig);updateOpacityLabels();updateGraphicsPreview();saveGraphics()}
+for(const id of ['graphicsAccent','graphicsBackground','graphicsColor','graphicsOpacity','graphicsMasterOpacity','graphicsTextOpacity','graphicsAccentOpacity','graphicsGlowOpacity','graphicsScale','graphicsPosition','graphicsFont','graphicsEnabled','graphicsKeepColors','graphicsBugText','graphicsTitleDuration','graphicsAnimation'])$(id).addEventListener('change',graphicsFieldsChanged);
+
+function updateOpacityLabels(){for(const [slider,label] of [['graphicsMasterOpacity','graphicsMasterValue'],['graphicsOpacity','graphicsOpacityValue'],['graphicsTextOpacity','graphicsTextValue'],['graphicsAccentOpacity','graphicsAccentValue'],['graphicsGlowOpacity','graphicsGlowValue']])$(label).textContent=$(slider).value+' %'}
+for(const id of ['graphicsOpacity','graphicsMasterOpacity','graphicsTextOpacity','graphicsAccentOpacity','graphicsGlowOpacity'])$(id).addEventListener('input',()=>{const c=graphicsConfig[graphicLayer()],keys={graphicsOpacity:'opacity',graphicsMasterOpacity:'masterOpacity',graphicsTextOpacity:'textOpacity',graphicsAccentOpacity:'accentOpacity',graphicsGlowOpacity:'glowOpacity'};c[keys[id]]=Number($(id).value);updateOpacityLabels();updateGraphicsPreview()});
+function useOpacityPreset(values){Object.assign(graphicsConfig[graphicLayer()],values);syncGraphicFields();saveGraphics()}
+$('graphicsSoft').onclick=()=>useOpacityPreset({masterOpacity:100,opacity:40,textOpacity:100,accentOpacity:50,glowOpacity:50});
+$('graphicsAir').onclick=()=>useOpacityPreset({masterOpacity:85,opacity:15,textOpacity:100,accentOpacity:25,glowOpacity:30});
+$('graphicsSolid').onclick=()=>useOpacityPreset({masterOpacity:100,opacity:82,textOpacity:100,accentOpacity:100,glowOpacity:100});
+
 $('graphicsReset').onclick=()=>{graphicsConfig[graphicLayer()]=defaultGraphic(graphicLayer());syncGraphicFields();renderGraphicsCatalog();saveGraphics()};
 $('graphicsExport').onclick=()=>download('videoresenya-grafismo.json',JSON.stringify(graphicsConfig,null,2),'application/json');
 $('graphicsImport').onclick=()=>$('graphicsFile').click();$('graphicsFile').onchange=async()=>{try{const f=$('graphicsFile').files[0];if(!f)return;if(f.size>100000)throw Error('Archivo demasiado grande');graphicsConfig=sanitizeGraphics(JSON.parse(await f.text()));syncGraphicFields();renderGraphicsCatalog();saveGraphics()}catch(e){$('graphicsStatus').textContent='Error: '+e.message}finally{$('graphicsFile').value=''}};
