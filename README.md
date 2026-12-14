@@ -1,13 +1,15 @@
-![Video Review Studio](videoresenya-heading.png)
+![Video Review Studio](videoresenya-heading-en.png)
 
 # Video Review Studio
 
-Estudio web en un solo `index.html` para grabar videorreseñas con guion, prompter y grafismo, sin instalar nada.
+Web studio in a single `index.html` to record video reviews with script, teleprompter and graphics — nothing to install.
 
-## Qué hace
+**Live demo:** [vsalesa.github.io/videoresenya](https://vsalesa.github.io/videoresenya/)
 
-- **Proyectos TTML**: guion por fragmentos con controles de lectura; abre, guarda y recupera borradores (ejemplo en `projects/`).
-- **Prompter y prelectura**: voces de prelectura, velocidad y pausas configurables.
-- **Grabación**: cámara y micrófono, música y mezcla de audio.
-- **Grafismo**: subtítulos (48 estilos), títulos (108 estilos) y moscas (88 estilos).
-- **Exportación**: VTT, SRT, vídeo compuesto, fuentes separadas y grafismo en PNG.
+## What it does
+
+- **TTML projects**: script in fragments with reading controls; open, save and recover drafts (example in `projects/`).
+- **Teleprompter and pre-reading**: pre-reading voices, configurable speed and pauses.
+- **Recording**: camera and microphone, music and audio mixing.
+- **Graphics**: subtitles (48 styles), titles (108 styles) and watermarks (88 styles).
+- **Export**: VTT, SRT, composited video, separate sources and graphics as PNG.
